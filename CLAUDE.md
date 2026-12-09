@@ -47,7 +47,7 @@ Documenti di riferimento:
   - `DiagLog.swift`: log;
   - `HTTP.swift`: ogni chiamata viene registrata nel log;
   - `DiagnosticsView.swift`: schermata Diagnostica.
-- `Tests/`: XCTest, 30 test (parser e logica pura).
+- `Tests/`: XCTest, 31 test (parser e logica pura).
 
 ## Cosa sappiamo della a6000 (verificato sul campo)
 
@@ -68,7 +68,7 @@ Documenti di riferimento:
 ## Stato al 2026-12-09
 
 - Remoto: **funziona**. È stata aggiunta la visualizzazione in sola lettura (versione v2 e successive).
-- Importa: la **v3** (`build/app-v3/A6000.ipa`, commit "fix: indirizzo fotocamera ricavato dalla rete Wi-Fi") ricava l'indirizzo della fotocamera dal Wi-Fi. **Non è ancora stata provata dall'utente.**
-  - Al prossimo test chiedere il log di Diagnostica: la prima riga mostra l'IP dell'iPhone e l'indirizzo calcolato per la fotocamera.
-  - Probabili prossimi passi: verificare il formato reale della risposta Browse e delle `<res>` della a6000, il download degli originali e il caricamento delle miniature (troppe richieste in parallelo potrebbero sovraccaricare il server della fotocamera).
+- Importa, v3 provata: `10.0.0.1` e `DmsDesc.xml` confermati. PushRoot → 701, PhotoRoot è un albero di cartelle, ~2 s per ogni Browse: le foto comparivano solo a fine lettura, che veniva annullata prima.
+- Importa: la **v4** (`build/app-v4/A6000.ipa`) mostra le foto cartella per cartella e scrive nel log una riga `Browse <id>: N foto, M cartelle — es. <titolo> anteprima <url>`. **Non ancora provata.**
+  - Probabili prossimi passi: dal log v4 capire struttura e numero delle cartelle e se le anteprime si caricano (AsyncImage non passa dal log); poi provare il download degli originali.
 - Idea futura proposta, non ancora decisa: [a6000-raw-transfer](https://github.com/zhanghao0730/a6000-raw-transfer), un'app non ufficiale da installare sulla fotocamera per avere i RAW via Wi-Fi. Non verificata.
