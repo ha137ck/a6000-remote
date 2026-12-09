@@ -36,7 +36,8 @@ Documenti di riferimento:
   - `ContentDirectory.swift`: UPnP Browse;
   - `DIDL.swift`: parser della risposta;
   - `Importer.swift`: download e registro delle foto importate;
-  - `ImportView.swift`: schermata Importa.
+  - `ImportView.swift`: schermata Importa;
+  - `PhotoViewer.swift`: foto a schermo intero (versione `LRG_`), con scorrimento, zoom e "Scarica".
 - `App/Remote/`
   - `CameraAPI.swift`: JSON-RPC;
   - `EventParser.swift`: lettura di `getEvent`;
@@ -47,7 +48,9 @@ Documenti di riferimento:
   - `DiagLog.swift`: log;
   - `HTTP.swift`: ogni chiamata viene registrata nel log;
   - `DiagnosticsView.swift`: schermata Diagnostica.
-- `Tests/`: XCTest, 32 test (parser e logica pura).
+- `App/Assets.xcassets`: `AccentColor` arancione.
+  - Finché non c'è `AppIcon.appiconset`, `project.yml` imposta `ASSETCATALOG_COMPILER_APPICON_NAME: ""`, altrimenti la build fallisce.
+- `Tests/`: XCTest, 33 test (parser e logica pura).
 
 ## Cosa sappiamo della a6000 (verificato sul campo)
 
@@ -70,10 +73,17 @@ Documenti di riferimento:
   - `<res>` su `:60151`: `TN_…` per le anteprime, `ORG_…` per gli originali, scaricati con 200.
   - Il servizio XPushList non viene chiamato: la a6000 non lo espone.
 
-## Stato al 2026-12-09
+## Stato al 2026-12-10
 
 - Remoto: **funziona**. È stata aggiunta la visualizzazione in sola lettura (versione v2 e successive).
-- Importa, v4 provata: **funziona**, anche il download degli originali, ma lenta (circa 720 foto in ~40 s di Browse).
-- Importa: la **v5** (`build/app-v5/A6000.ipa`) legge prima le cartelle e le pagine più recenti e mantiene l'ordine della fotocamera, al contrario. **Non ancora provata.**
-  - Se resta lenta: misurare le anteprime (AsyncImage non passa dal log e va in parallelo con il Browse). Si potrebbe anche provare a chiedere più pagine in parallelo, senza sapere se la fotocamera lo regge.
+- Importa, v5: l'utente l'ha confermata "perfetta".
+- **v6** (`build/app-v6/A6000.ipa`), **non ancora provata**:
+  - tocco su una foto → schermo intero, con scorrimento, pinch e doppio tocco per lo zoom, e pulsante "Scarica";
+  - filtro Tutte / Da scaricare e "Tutte" in selezione;
+  - schermata iniziale con i passaggi e "Made by ElPuerco" (richiesto dall'utente);
+  - Remoto con grafica rinnovata.
+- Icona: da ritagliare da `DSC_0004.jpg`, foto dell'utente esclusa da Git perché il repo è pubblico.
+  - Con PowerShell la targa va **pixelata**: l'utente l'ha chiesto.
+  - Lo script `icon.ps1` sta nella scratchpad della sessione: ritaglio 830,1630 lato 2600, targa 2150,3170 650×260.
+  - Gli script PowerShell li deve lanciare l'utente: a Claude vengono negati.
 - Idea futura proposta, non ancora decisa: [a6000-raw-transfer](https://github.com/zhanghao0730/a6000-raw-transfer), un'app non ufficiale da installare sulla fotocamera per avere i RAW via Wi-Fi. Non verificata.
