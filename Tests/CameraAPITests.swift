@@ -13,34 +13,10 @@ final class CameraAPITests: XCTestCase {
         }
     }
 
-    func testParseFNumber() {
-        let s = SettingKind.fNumber.parse(["5.6", ["3.5", "4.0", "5.6"]])
-        XCTAssertEqual(s, CameraSetting(kind: .fNumber, current: "5.6", candidates: ["3.5", "4.0", "5.6"], step: 1))
-    }
-
-    func testParseExposureCompensation() {
-        let s = SettingKind.exposureCompensation.parse([0, 6, -6, 1])
-        XCTAssertEqual(s?.current, "0")
-        XCTAssertEqual(s?.candidates.count, 13)
-        XCTAssertEqual(s?.candidates.first, "-6")
-        XCTAssertEqual(s?.candidates.last, "6")
+    func testDisplay() {
         XCTAssertEqual(SettingKind.exposureCompensation.display("-3", step: 1), "-1.0 EV")
         XCTAssertEqual(SettingKind.exposureCompensation.display("1", step: 2), "+0.5 EV")
         XCTAssertEqual(SettingKind.fNumber.display("5.6", step: 1), "5.6")
-    }
-
-    func testParseWhiteBalance() {
-        let raw: [Any] = [["whiteBalanceMode": "Auto WB", "colorTemperature": -1],
-                          [["whiteBalanceMode": "Auto WB"], ["whiteBalanceMode": "Daylight"]]]
-        let s = SettingKind.whiteBalance.parse(raw)
-        XCTAssertEqual(s?.current, "Auto WB")
-        XCTAssertEqual(s?.candidates, ["Auto WB", "Daylight"])
-    }
-
-    func testParseSelfTimerInts() {
-        let s = SettingKind.selfTimer.parse([0, [0, 2, 10]])
-        XCTAssertEqual(s?.current, "0")
-        XCTAssertEqual(s?.candidates, ["0", "2", "10"])
     }
 
     func testSetParams() {

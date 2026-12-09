@@ -34,12 +34,18 @@ final class RemoteModel: ObservableObject {
                 s.start(url)
                 stream = s
             }
-            await refreshSettings()
+            apply(try await api.call("getEvent", [false]))
         } catch {
             show(error)
         }
         eventTask?.cancel()
         eventTask = Task { await eventLoop() }
+    }
+
+    /// Gli eventi portano solo ciò che è cambiato: si uniscono allo stato esistente.
+    private func apply(_ event: [Any]) {
+        if let names = EventParser.apiNames(from: event) { apis = names }
+        settings.merge(EventParser.settings(from: event)) { $1 }
     }
 
     func stop() {
@@ -52,9 +58,7 @@ final class RemoteModel: ObservableObject {
     private func eventLoop() async {
         while !Task.isCancelled {
             do {
-                _ = try await api.call("getEvent", [true], timeout: 70)
-                try await refreshApis()
-                await refreshSettings()
+                apply(try await api.call("getEvent", [true], timeout: 70))
             } catch {
                 if Task.isCancelled { return }
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -67,18 +71,10 @@ final class RemoteModel: ObservableObject {
         apis = Set(r.first as? [String] ?? [])
     }
 
-    private func refreshSettings() async {
-        var fresh: [SettingKind: CameraSetting] = [:]
-        for k in SettingKind.allCases where apis.contains(k.getMethod) {
-            if let r = try? await api.call(k.getMethod), let s = k.parse(r) { fresh[k] = s }
-        }
-        settings = fresh
-    }
-
     func set(_ k: SettingKind, _ value: String) async {
         do {
+            // Il nuovo valore arriva dal ciclo getEvent.
             _ = try await api.call(k.setMethod, k.setParams(value))
-            if let s = k.parse(try await api.call(k.getMethod)) { settings[k] = s }
         } catch {
             show(error)
         }
@@ -155,8 +151,18 @@ struct RemoteView: View {
 
                 LazyVGrid(columns: columns, spacing: 8) {
                     ForEach(SettingKind.allCases, id: \.self) { k in
-                        if let s = model.settings[k] { settingMenu(k, s) }
+                        if let s = model.settings[k] {
+                            if s.isEditable(apis: model.apis) { settingMenu(k, s) } else { settingLabel(k, s, locked: true) }
+                        }
                     }
+                }
+
+                if [SettingKind.fNumber, .shutterSpeed, .isoSpeedRate].contains(where: {
+                    model.settings[$0].map { !$0.isEditable(apis: model.apis) } ?? false
+                }) {
+                    Text("I valori col lucchetto si cambiano solo sulla fotocamera: Smart Remote incorporato della a6000 permette da remoto solo esposizione, autoscatto e zoom.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
 
                 controls
@@ -176,15 +182,26 @@ struct RemoteView: View {
                 Button(k.display(v, step: s.step)) { Task { await model.set(k, v) } }
             }
         } label: {
-            VStack(spacing: 2) {
-                Text(k.label).font(.caption).foregroundStyle(.secondary)
-                Text(k.display(s.current, step: s.step)).font(.headline)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(8)
-            .background(Color(.secondarySystemBackground))
-            .cornerRadius(8)
+            settingLabel(k, s, locked: false)
         }
+    }
+
+    private func settingLabel(_ k: SettingKind, _ s: CameraSetting, locked: Bool) -> some View {
+        VStack(spacing: 2) {
+            HStack(spacing: 2) {
+                Text(k.label)
+                if locked { Image(systemName: "lock.fill").imageScale(.small) }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            Text(k.display(s.current, step: s.step)).font(.headline)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(8)
+        .background(Color(.secondarySystemBackground))
+        .cornerRadius(8)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(locked ? "Si cambia solo sulla fotocamera" : "")
     }
 
     private var controls: some View {
