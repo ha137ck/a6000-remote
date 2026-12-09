@@ -38,6 +38,17 @@ final class DIDLTests: XCTestCase {
         XCTAssertEqual(items[0].size, 8123456)
         XCTAssertEqual(items[0].thumbnailURL, URL(string: "http://192.168.122.1:60151/TN_DSC01234.JPG"))
         XCTAssertFalse(items[0].isRawOnly)
+        // anteprima a schermo intero: la versione grande, non l'originale da ~10 MB
+        XCTAssertEqual(items[0].previewURL, URL(string: "http://192.168.122.1:60151/LRG_DSC01234.JPG"))
+    }
+
+    func testPreviewFallsBackToOriginalWithoutLarge() {
+        let xml = didl("""
+        <item id="5"><dc:title>DSC00005.JPG</dc:title>\
+        <res protocolInfo="http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_TN">http://x/TN.JPG</res>\
+        <res protocolInfo="http-get:*:image/jpeg:*" size="10">http://x/ORG.JPG</res></item>
+        """)
+        XCTAssertEqual(DIDL.parse(xml).items[0].previewURL, URL(string: "http://x/ORG.JPG"))
     }
 
     func testRawOnlyItem() {
@@ -50,6 +61,7 @@ final class DIDLTests: XCTestCase {
         XCTAssertEqual(items.count, 1)
         XCTAssertTrue(items[0].isRawOnly)
         XCTAssertNil(items[0].size)
+        XCTAssertEqual(items[0].previewURL, URL(string: "http://x/LRG.JPG"))
     }
 
     func testContainers() {
