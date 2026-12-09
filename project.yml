@@ -1,0 +1,44 @@
+name: A6000
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  A6000:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: a6000
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSLocalNetworkUsageDescription: Serve per comunicare con la fotocamera via Wi-Fi.
+        NSPhotoLibraryAddUsageDescription: Serve per salvare le foto della fotocamera nel Rullino.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.personal.a6000remote
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGNING_ALLOWED: NO
+        SWIFT_VERSION: "5.0"
+  A6000Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: A6000
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  A6000:
+    build:
+      targets:
+        A6000: all
+    test:
+      targets: [A6000Tests]

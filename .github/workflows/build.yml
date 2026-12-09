@@ -1,0 +1,38 @@
+name: build
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Genera progetto
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Test
+        run: |
+          SIM=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone [0-9]+[^(]*' | xargs)
+          echo "Simulatore: $SIM"
+          xcodebuild test -project A6000.xcodeproj -scheme A6000 \
+            -destination "platform=iOS Simulator,name=$SIM" \
+            CODE_SIGNING_ALLOWED=NO > test.log 2>&1 \
+            || { grep -E "error:|failed|XCTAssert" test.log | head -60; tail -20 test.log; exit 1; }
+          grep -E "Test Case .* passed|Executed" test.log | tail -40
+
+      - name: Build IPA
+        run: |
+          xcodebuild -project A6000.xcodeproj -scheme A6000 -configuration Release \
+            -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 \
+            || { grep -E "error:" build.log | head -60; tail -20 build.log; exit 1; }
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/A6000.app Payload/
+          zip -qr A6000.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: A6000-ipa
+          path: A6000.ipa
