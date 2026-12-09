@@ -82,6 +82,12 @@ Documenti di riferimento:
   - filtro Tutte / Da scaricare e "Tutte" in selezione;
   - schermata iniziale con i passaggi e "Made by ElPuerco" (richiesto dall'utente);
   - Remoto con grafica rinnovata.
+- v6 provata, due problemi:
+  - il pull-to-refresh dava "cancelled";
+  - lo spostamento da ingrandita andava a scatti.
+- **v7** (`build/app-v7/A6000.ipa`), **non ancora provata**:
+  - `.refreshable` fa girare il caricamento in un `Task` separato, perché SwiftUI annulla il lavoro del gesto se la vista si aggiorna;
+  - zoom con `UIScrollView` (`ZoomableImage`) invece dei gesti SwiftUI dentro la TabView.
 - Icona: da ritagliare da `DSC_0004.jpg`, foto dell'utente esclusa da Git perché il repo è pubblico.
   - Con PowerShell la targa va **pixelata**: l'utente l'ha chiesto.
   - Lo script `icon.ps1` sta nella scratchpad della sessione: ritaglio 830,1630 lato 2600, targa 2150,3170 650×260.
