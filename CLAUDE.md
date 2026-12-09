@@ -90,6 +90,8 @@ Documenti di riferimento:
 - **v8** (`build/app-v8/A6000.ipa`), **non ancora provata**:
   - aggiunge l'icona;
   - mostra "Made by ElPuerco" in fondo a ogni schermata: `MadeBy` in `safeAreaInset` del `NavigationStack`, più una riga nel visualizzatore.
+  - Provata: la scritta copriva "Scarica nuove", perché `safeAreaInset` non sposta la toolbar in basso.
+- **v9** (`build/app-v9/A6000.ipa`), **non ancora provata**: `MadeBy` è in `overlay` sulla striscia dell'indicatore Home, corpo 9 e nessuno sfondo.
 - Icona: `App/Assets.xcassets/AppIcon.appiconset/icon.png` (1024), ritaglio di `DSC_0004.jpg`.
   - La foto originale è esclusa da Git perché il repo è pubblico.
   - Ritaglio 830,1630 lato 2600; targa coperta 2110,3140 730×320.
