@@ -1,0 +1,218 @@
+import SwiftUI
+
+@MainActor
+final class RemoteModel: ObservableObject {
+    let api: CameraAPI
+    @Published var frame: UIImage?
+    @Published var apis: Set<String> = []
+    @Published var settings: [SettingKind: CameraSetting] = [:]
+    @Published var error: String?
+    @Published var busy = false
+    @Published var afActive = false
+
+    private var stream: LiveviewStream?
+    private var eventTask: Task<Void, Never>?
+
+    init(endpoint: URL) { api = CameraAPI(endpoint: endpoint) }
+
+    func start() async {
+        do {
+            try await refreshApis()
+            if apis.contains("startRecMode") {
+                _ = try await api.call("startRecMode")
+                // Dopo startRecMode la fotocamera impiega un attimo a esporre le API di scatto.
+                for _ in 0..<10 where !apis.contains("startLiveview") {
+                    try await Task.sleep(nanoseconds: 500_000_000)
+                    try await refreshApis()
+                }
+            }
+            if apis.contains("setPostviewImageSize") {
+                _ = try? await api.call("setPostviewImageSize", ["Original"])
+            }
+            if let url = CameraAPI.firstURL(try await api.call("startLiveview")) {
+                let s = LiveviewStream { [weak self] in self?.frame = $0 }
+                s.start(url)
+                stream = s
+            }
+            await refreshSettings()
+        } catch {
+            show(error)
+        }
+        eventTask?.cancel()
+        eventTask = Task { await eventLoop() }
+    }
+
+    func stop() {
+        eventTask?.cancel()
+        eventTask = nil
+        stream?.stop()
+        stream = nil
+    }
+
+    private func eventLoop() async {
+        while !Task.isCancelled {
+            do {
+                _ = try await api.call("getEvent", [true], timeout: 70)
+                try await refreshApis()
+                await refreshSettings()
+            } catch {
+                if Task.isCancelled { return }
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+    }
+
+    private func refreshApis() async throws {
+        let r = try await api.call("getAvailableApiList")
+        apis = Set(r.first as? [String] ?? [])
+    }
+
+    private func refreshSettings() async {
+        var fresh: [SettingKind: CameraSetting] = [:]
+        for k in SettingKind.allCases where apis.contains(k.getMethod) {
+            if let r = try? await api.call(k.getMethod), let s = k.parse(r) { fresh[k] = s }
+        }
+        settings = fresh
+    }
+
+    func set(_ k: SettingKind, _ value: String) async {
+        do {
+            _ = try await api.call(k.setMethod, k.setParams(value))
+            if let s = k.parse(try await api.call(k.getMethod)) { settings[k] = s }
+        } catch {
+            show(error)
+        }
+    }
+
+    func shoot(autoSave: Bool) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let url = try await api.takePicture()
+            afActive = false
+            guard autoSave, let url else { return }
+            guard await PhotoSaver.ensureAccess() else {
+                error = "Consenti l'accesso a Foto in Impostazioni"
+                return
+            }
+            try await PhotoSaver.downloadAndSave(url)
+        } catch {
+            show(error)
+        }
+    }
+
+    func toggleAF() async {
+        do {
+            _ = try await api.call(afActive ? "cancelHalfPressShutter" : "actHalfPressShutter", timeout: 15)
+            afActive.toggle()
+        } catch {
+            show(error)
+        }
+    }
+
+    func zoom(_ direction: String) async {
+        do { _ = try await api.call("actZoom", [direction, "1shot"]) } catch { show(error) }
+    }
+
+    private func show(_ e: Error) {
+        error = e.localizedDescription
+        DiagLog.shared.add("ERRORE remoto: \(e.localizedDescription)")
+    }
+}
+
+struct RemoteView: View {
+    @StateObject private var model: RemoteModel
+    @AppStorage("autoSavePostview") private var autoSave = true
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+
+    init(endpoint: URL) {
+        _model = StateObject(wrappedValue: RemoteModel(endpoint: endpoint))
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                ZStack {
+                    Color.black
+                    if let f = model.frame {
+                        Image(uiImage: f).resizable().scaledToFit()
+                    } else {
+                        ProgressView().tint(.white)
+                    }
+                }
+                .aspectRatio(3 / 2, contentMode: .fit)
+                .accessibilityLabel("Anteprima dal vivo")
+
+                if let e = model.error {
+                    Text(e)
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .padding(8)
+                        .frame(maxWidth: .infinity)
+                        .background(Color.red)
+                        .onTapGesture { model.error = nil }
+                }
+
+                LazyVGrid(columns: columns, spacing: 8) {
+                    ForEach(SettingKind.allCases, id: \.self) { k in
+                        if let s = model.settings[k] { settingMenu(k, s) }
+                    }
+                }
+
+                controls
+
+                Toggle("Salva scatti nel Rullino", isOn: $autoSave)
+            }
+            .padding()
+        }
+        .navigationTitle("Remoto")
+        .task { await model.start() }
+        .onDisappear { model.stop() }
+    }
+
+    private func settingMenu(_ k: SettingKind, _ s: CameraSetting) -> some View {
+        Menu {
+            ForEach(s.candidates, id: \.self) { v in
+                Button(k.display(v, step: s.step)) { Task { await model.set(k, v) } }
+            }
+        } label: {
+            VStack(spacing: 2) {
+                Text(k.label).font(.caption).foregroundStyle(.secondary)
+                Text(k.display(s.current, step: s.step)).font(.headline)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(8)
+            .background(Color(.secondarySystemBackground))
+            .cornerRadius(8)
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 24) {
+            if model.apis.contains("actZoom") {
+                Button { Task { await model.zoom("out") } } label: { Image(systemName: "minus.magnifyingglass").font(.title) }
+                    .accessibilityLabel("Zoom indietro")
+            }
+            if model.apis.contains("actHalfPressShutter") {
+                Button { Task { await model.toggleAF() } } label: {
+                    Text("AF").font(.headline).padding(10)
+                        .background(model.afActive ? Color.green : Color(.secondarySystemBackground))
+                        .clipShape(Circle())
+                }
+                .accessibilityLabel(model.afActive ? "Annulla messa a fuoco" : "Metti a fuoco")
+            }
+            Button { Task { await model.shoot(autoSave: autoSave) } } label: {
+                Circle()
+                    .fill(model.busy ? Color.gray : Color.white)
+                    .frame(width: 72, height: 72)
+                    .overlay(Circle().stroke(Color.primary, lineWidth: 4))
+            }
+            .disabled(model.busy)
+            .accessibilityLabel("Scatta")
+            if model.apis.contains("actZoom") {
+                Button { Task { await model.zoom("in") } } label: { Image(systemName: "plus.magnifyingglass").font(.title) }
+                    .accessibilityLabel("Zoom avanti")
+            }
+        }
+    }
+}
