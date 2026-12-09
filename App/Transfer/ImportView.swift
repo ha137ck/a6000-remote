@@ -11,6 +11,9 @@ final class ImportModel: ObservableObject {
     @Published private(set) var importedVersion = 0
 
     let store = ImportedStore()
+    let host: String
+
+    init(host: String) { self.host = host }
 
     var newItems: [CameraItem] { items.filter { !$0.isRawOnly && !store.contains($0.key) } }
 
@@ -18,7 +21,7 @@ final class ImportModel: ObservableObject {
         loading = true
         defer { loading = false }
         do {
-            items = try await ContentDirectory.listAll()
+            items = try await ContentDirectory.listAll(host: host)
         } catch {
             alert = "Impossibile leggere le foto: \(error.localizedDescription)"
         }
@@ -46,7 +49,11 @@ final class ImportModel: ObservableObject {
 }
 
 struct ImportView: View {
-    @StateObject private var model = ImportModel()
+    @StateObject private var model: ImportModel
+
+    init(host: String) {
+        _model = StateObject(wrappedValue: ImportModel(host: host))
+    }
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
 
     var body: some View {

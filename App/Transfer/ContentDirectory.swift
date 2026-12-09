@@ -1,17 +1,16 @@
 import Foundation
 
 enum ContentDirectory {
-    private static let base = "http://192.168.122.1:64321"
-    private static let controlURL = URL(string: "\(base)/upnp/control/ContentDirectory")!
     // Niente X_TransferStart/XPushList: la a6000 in DmsDesc.xml espone solo ContentDirectory, ConnectionManager e DigitalImaging.
-    static func listAll() async throws -> [CameraItem] {
+    static func listAll(host: String) async throws -> [CameraItem] {
+        let controlURL = URL(string: "http://\(host):64321/upnp/control/ContentDirectory")!
         // PushRoot = foto scelte sulla fotocamera; PhotoRoot = tutte. Se PushRoot fallisce o è vuota si prova PhotoRoot.
         var items: [CameraItem] = []
         var pushFailed = false
-        do { items = try await browseTree("PushRoot") } catch { pushFailed = true }
+        do { items = try await browseTree("PushRoot", controlURL) } catch { pushFailed = true }
         if items.isEmpty {
             do {
-                items = try await browseTree("PhotoRoot")
+                items = try await browseTree("PhotoRoot", controlURL)
             } catch {
                 if pushFailed { throw error } // nessuna delle due risponde: errore vero
             }
@@ -19,7 +18,7 @@ enum ContentDirectory {
         return items.sorted { $0.title > $1.title }
     }
 
-    private static func browseTree(_ objectID: String) async throws -> [CameraItem] {
+    private static func browseTree(_ objectID: String, _ controlURL: URL) async throws -> [CameraItem] {
         var items: [CameraItem] = []
         var start = 0
         while true {
@@ -31,7 +30,7 @@ enum ContentDirectory {
             let parsed = DIDL.parse(page.didl)
             items += parsed.items
             for id in parsed.containerIDs {
-                items += try await browseTree(id)
+                items += try await browseTree(id, controlURL)
             }
             start += page.returned
             if page.returned == 0 || start >= page.total { break }

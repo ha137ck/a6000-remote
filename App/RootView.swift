@@ -25,8 +25,8 @@ struct RootView: View {
         switch mode {
         case nil:
             ProgressView("Ricerca fotocamera…")
-        case .transfer:
-            ImportView()
+        case .transfer(let host):
+            ImportView(host: host).id(host)
         case .remote(let endpoint):
             RemoteView(endpoint: endpoint).id(endpoint)
         case .unreachable:
