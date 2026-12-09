@@ -27,27 +27,45 @@ enum ContentDirectory {
                 if pushFailed { throw error } // nessuna delle due risponde: errore vero
             }
         }
-        return items.sorted { $0.title > $1.title }
+        return items // niente ordinamento per nome: dopo DSC09999 la numerazione riparte da DSC00001
     }
 
+    // La fotocamera elenca dal più vecchio, ~50 voci per pagina e 2–5 s a pagina: si legge la prima pagina
+    // per sapere il totale, poi le altre dall'ultima, e le cartelle dall'ultima. Risultato: dal più recente.
     private static func browseTree(_ objectID: String, _ fetch: Fetch,
                                    _ onItems: @MainActor ([CameraItem]) -> Void) async throws -> [CameraItem] {
+        let first = try await browsePage(objectID, 0, fetch)
+        var containers = first.parsed.containerIDs
         var items: [CameraItem] = []
-        var start = 0
-        while true {
-            let page = try DIDL.parseBrowseResponse(try await fetch(objectID, start))
-            let parsed = DIDL.parse(page.didl)
-            await DiagLog.shared.add("Browse \(objectID): \(parsed.items.count) foto, \(parsed.containerIDs.count) cartelle"
-                + (parsed.items.first.map { " — es. \($0.title) anteprima \($0.thumbnailURL?.absoluteString ?? "nessuna")" } ?? ""))
-            items += parsed.items
-            if !parsed.items.isEmpty { await onItems(parsed.items) }
-            for id in parsed.containerIDs {
-                items += try await browseTree(id, fetch, onItems)
+        if first.returned > 0 {
+            for start in stride(from: first.returned, to: first.total, by: first.returned).reversed() {
+                let page = try await browsePage(objectID, start, fetch)
+                // le pagine arrivano a ritroso: le cartelle di ognuna vanno subito dopo quelle della prima pagina
+                containers.insert(contentsOf: page.parsed.containerIDs, at: first.parsed.containerIDs.count)
+                items += await report(page.parsed.items, onItems)
             }
-            start += page.returned
-            if page.returned == 0 || start >= page.total { break }
+        }
+        items += await report(first.parsed.items, onItems)
+        for id in containers.reversed() {
+            items += try await browseTree(id, fetch, onItems)
         }
         return items
+    }
+
+    private static func report(_ pageItems: [CameraItem],
+                               _ onItems: @MainActor ([CameraItem]) -> Void) async -> [CameraItem] {
+        let newestFirst = Array(pageItems.reversed())
+        if !newestFirst.isEmpty { await onItems(newestFirst) }
+        return newestFirst
+    }
+
+    private static func browsePage(_ objectID: String, _ start: Int,
+                                   _ fetch: Fetch) async throws -> (parsed: (containerIDs: [String], items: [CameraItem]), returned: Int, total: Int) {
+        let page = try DIDL.parseBrowseResponse(try await fetch(objectID, start))
+        let parsed = DIDL.parse(page.didl)
+        await DiagLog.shared.add("Browse \(objectID) da \(start): \(parsed.items.count) foto, \(parsed.containerIDs.count) cartelle, totale \(page.total)"
+            + (parsed.items.first.map { " — es. \($0.title)" } ?? ""))
+        return (parsed, page.returned, page.total)
     }
 
     private static func browseBody(objectID: String, start: Int) -> String {
