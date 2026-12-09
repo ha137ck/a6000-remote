@@ -16,7 +16,7 @@ struct PhotoViewer: View {
             Color.black.ignoresSafeArea()
             TabView(selection: $current) {
                 ForEach(items) { item in
-                    ZoomablePhoto(item: item) { withAnimation(.easeInOut(duration: 0.2)) { chrome.toggle() } }
+                    PhotoPage(item: item) { withAnimation(.easeInOut(duration: 0.2)) { chrome.toggle() } }
                         .tag(item.id)
                 }
             }
@@ -86,58 +86,106 @@ struct PhotoViewer: View {
     }
 }
 
-private struct ZoomablePhoto: View {
+private struct PhotoPage: View {
     let item: CameraItem
     let onTap: () -> Void
-    @State private var scale: CGFloat = 1
-    @State private var lastScale: CGFloat = 1
-    @State private var offset: CGSize = .zero
-    @State private var lastOffset: CGSize = .zero
+    @State private var image: UIImage?
+    @State private var failed = false
 
     var body: some View {
-        AsyncImage(url: item.previewURL) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFit()
-            } else if phase.error != nil {
-                Label("Anteprima non disponibile", systemImage: "exclamationmark.triangle").foregroundStyle(.white)
+        Group {
+            if let image {
+                ZoomableImage(image: image, onTap: onTap)
             } else {
-                // mentre arriva la versione grande si vede la miniatura sfocata
                 ZStack {
-                    AsyncImage(url: item.thumbnailURL) { $0.resizable().scaledToFit().blur(radius: 8) } placeholder: { Color.clear }
-                    ProgressView().tint(.white)
+                    if failed {
+                        Label("Anteprima non disponibile", systemImage: "exclamationmark.triangle").foregroundStyle(.white)
+                    } else {
+                        // mentre arriva la versione grande si vede la miniatura sfocata
+                        AsyncImage(url: item.thumbnailURL) { $0.resizable().scaledToFit().blur(radius: 8) } placeholder: { Color.clear }
+                        ProgressView().tint(.white)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onTap)
             }
         }
-        .scaleEffect(scale)
-        .offset(offset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .contentShape(Rectangle())
-        .gesture(MagnificationGesture()
-            .onChanged { scale = min(max(lastScale * $0, 1), 5) }
-            .onEnded { _ in
-                lastScale = scale
-                if scale == 1 { reset() }
-            })
-        // lo spostamento serve solo da ingranditi: a scala 1 il trascinamento resta alla pagina per cambiare foto
-        .gesture(DragGesture()
-            .onChanged { offset = CGSize(width: lastOffset.width + $0.translation.width,
-                                         height: lastOffset.height + $0.translation.height) }
-            .onEnded { _ in lastOffset = offset },
-            including: scale > 1 ? .all : .subviews)
-        .onTapGesture(count: 2) {
-            withAnimation(.spring()) {
-                if scale > 1 { reset() } else { scale = 2.5; lastScale = 2.5 }
-            }
-        }
-        .onTapGesture(perform: onTap)
-        .onDisappear(perform: reset)
         .accessibilityLabel(item.title)
+        .task(id: item.id) { await load() }
     }
 
-    private func reset() {
-        scale = 1
-        lastScale = 1
-        offset = .zero
-        lastOffset = .zero
+    private func load() async {
+        guard image == nil else { return }
+        guard let url = item.previewURL else { failed = true; return }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            if let img = UIImage(data: data) { image = img } else { failed = true }
+        } catch {
+            if !Task.isCancelled { failed = true } // pagina lasciata a metà: si riprova quando torna visibile
+        }
+    }
+}
+
+/// Zoom e spostamento con UIScrollView, come l'app Foto: con i gesti SwiftUI dentro la TabView lo spostamento andava
+/// a scatti. Da ingrandita la foto si sposta; arrivati al bordo lo scorrimento passa alla foto accanto.
+private struct ZoomableImage: UIViewRepresentable {
+    let image: UIImage
+    let onTap: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> UIScrollView {
+        let scroll = UIScrollView()
+        scroll.delegate = context.coordinator
+        scroll.maximumZoomScale = 5
+        scroll.showsHorizontalScrollIndicator = false
+        scroll.showsVerticalScrollIndicator = false
+        scroll.contentInsetAdjustmentBehavior = .never
+        let imageView = UIImageView(image: image)
+        imageView.contentMode = .scaleAspectFit
+        imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        scroll.addSubview(imageView)
+        context.coordinator.imageView = imageView
+
+        let double = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.doubleTap(_:)))
+        double.numberOfTapsRequired = 2
+        let single = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.singleTap))
+        single.require(toFail: double)
+        scroll.addGestureRecognizer(double)
+        scroll.addGestureRecognizer(single)
+        return scroll
+    }
+
+    func updateUIView(_ scroll: UIScrollView, context: Context) {
+        context.coordinator.onTap = onTap
+        guard let imageView = context.coordinator.imageView else { return }
+        if imageView.image !== image {
+            scroll.setZoomScale(1, animated: false)
+            imageView.image = image
+        }
+        if scroll.zoomScale == 1 { imageView.frame = scroll.bounds }
+    }
+
+    final class Coordinator: NSObject, UIScrollViewDelegate {
+        weak var imageView: UIImageView?
+        var onTap: () -> Void = {}
+
+        func viewForZooming(in scrollView: UIScrollView) -> UIView? { imageView }
+
+        @objc func singleTap() { onTap() }
+
+        @objc func doubleTap(_ g: UITapGestureRecognizer) {
+            guard let scroll = g.view as? UIScrollView, let imageView else { return }
+            if scroll.zoomScale > 1 {
+                scroll.setZoomScale(1, animated: true)
+            } else {
+                // ingrandisce 2,5× attorno al punto toccato
+                let p = g.location(in: imageView)
+                let size = CGSize(width: scroll.bounds.width / 2.5, height: scroll.bounds.height / 2.5)
+                scroll.zoom(to: CGRect(x: p.x - size.width / 2, y: p.y - size.height / 2,
+                                       width: size.width, height: size.height), animated: true)
+            }
+        }
     }
 }

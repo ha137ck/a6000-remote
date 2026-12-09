@@ -25,10 +25,15 @@ final class ImportModel: ObservableObject {
         guard !loading else { return } // .task e pull-to-refresh non devono leggere in parallelo
         loading = true
         defer { loading = false }
-        items = []
+        var first = true
         do {
-            items = try await ContentDirectory.listAll(host: host) { self.items += $0 }
+            items = try await ContentDirectory.listAll(host: host) { batch in
+                // la griglia vecchia resta finché non arriva la prima pagina nuova
+                self.items = first ? batch : self.items + batch
+                first = false
+            }
         } catch {
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { return }
             alert = "Impossibile leggere le foto: \(error.localizedDescription)"
         }
     }
@@ -102,7 +107,8 @@ struct ImportView: View {
             ToolbarItemGroup(placement: .bottomBar) { bottomBar }
         }
         .task { await model.load() }
-        .refreshable { await model.load() }
+        // Task separato: SwiftUI annulla il lavoro del pull-to-refresh quando la schermata si aggiorna a metà
+        .refreshable { await Task { await model.load() }.value }
         .alert(model.alert ?? "", isPresented: model.alertShown) {
             Button("OK", role: .cancel) {}
         }
