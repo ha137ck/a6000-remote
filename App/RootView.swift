@@ -15,8 +15,8 @@ struct RootView: View {
                     }
                 }
         }
-        // in fondo a ogni schermata, richiesto dall'utente
-        .safeAreaInset(edge: .bottom, spacing: 0) { MadeBy() }
+        // in fondo a ogni schermata, richiesto dall'utente: nella striscia sotto la barra, sopra l'indicatore Home
+        .overlay(alignment: .bottom) { MadeBy().ignoresSafeArea(edges: .bottom) }
         .task { await refresh() }
         .onChange(of: scenePhase) { phase in
             if phase == .active { Task { await refresh() } }
@@ -90,11 +90,11 @@ struct RootView: View {
 
 struct MadeBy: View {
     var body: some View {
+        // shortcut: su iPhone senza indicatore Home (es. SE) non c'è striscia libera e la scritta tocca la barra in basso
         Text("Made by ElPuerco")
-            .font(.caption2)
+            .font(.system(size: 9))
             .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
-            .background(.bar)
+            .padding(.bottom, 20)
+            .allowsHitTesting(false)
     }
 }
