@@ -48,8 +48,7 @@ Documenti di riferimento:
   - `DiagLog.swift`: log;
   - `HTTP.swift`: ogni chiamata viene registrata nel log;
   - `DiagnosticsView.swift`: schermata Diagnostica.
-- `App/Assets.xcassets`: `AccentColor` arancione.
-  - Finché non c'è `AppIcon.appiconset`, `project.yml` imposta `ASSETCATALOG_COMPILER_APPICON_NAME: ""`, altrimenti la build fallisce.
+- `App/Assets.xcassets`: `AccentColor` arancione e `AppIcon` (un solo PNG da 1024).
 - `Tests/`: XCTest, 33 test (parser e logica pura).
 
 ## Cosa sappiamo della a6000 (verificato sul campo)
@@ -88,8 +87,9 @@ Documenti di riferimento:
 - **v7** (`build/app-v7/A6000.ipa`), **non ancora provata**:
   - `.refreshable` fa girare il caricamento in un `Task` separato, perché SwiftUI annulla il lavoro del gesto se la vista si aggiorna;
   - zoom con `UIScrollView` (`ZoomableImage`) invece dei gesti SwiftUI dentro la TabView.
-- Icona: da ritagliare da `DSC_0004.jpg`, foto dell'utente esclusa da Git perché il repo è pubblico.
-  - Con PowerShell la targa va **pixelata**: l'utente l'ha chiesto.
-  - Lo script `icon.ps1` sta nella scratchpad della sessione: ritaglio 830,1630 lato 2600, targa 2150,3170 650×260.
-  - Gli script PowerShell li deve lanciare l'utente: a Claude vengono negati.
+- Icona: `App/Assets.xcassets/AppIcon.appiconset/icon.png` (1024), ritaglio di `DSC_0004.jpg`.
+  - La foto originale è esclusa da Git perché il repo è pubblico.
+  - Ritaglio 830,1630 lato 2600; targa coperta 2110,3140 730×320.
+  - La targa è **sempre da coprire**: l'ha chiesto l'utente.
+  - Gli script PowerShell li deve lanciare l'utente con `!`: a Claude vengono negati.
 - Idea futura proposta, non ancora decisa: [a6000-raw-transfer](https://github.com/zhanghao0730/a6000-raw-transfer), un'app non ufficiale da installare sulla fotocamera per avere i RAW via Wi-Fi. Non verificata.
