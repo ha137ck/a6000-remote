@@ -15,6 +15,8 @@ struct RootView: View {
                     }
                 }
         }
+        // in fondo a ogni schermata, richiesto dall'utente
+        .safeAreaInset(edge: .bottom, spacing: 0) { MadeBy() }
         .task { await refresh() }
         .onChange(of: scenePhase) { phase in
             if phase == .active { Task { await refresh() } }
@@ -63,7 +65,6 @@ struct RootView: View {
                 .controlSize(.large)
             }
             Spacer()
-            Text("Made by ElPuerco").font(.footnote).foregroundStyle(.secondary)
         }
         .padding()
     }
@@ -84,5 +85,16 @@ struct RootView: View {
         defer { detecting = false }
         let detected = await detectMode()
         if detected != mode { mode = detected }
+    }
+}
+
+struct MadeBy: View {
+    var body: some View {
+        Text("Made by ElPuerco")
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 4)
+            .background(.bar)
     }
 }

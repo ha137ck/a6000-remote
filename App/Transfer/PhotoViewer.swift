@@ -28,6 +28,7 @@ struct PhotoViewer: View {
                     topBar(item)
                     Spacer()
                     bottomBar(item)
+                    Text("Made by ElPuerco").font(.caption2).foregroundStyle(.white.opacity(0.6))
                 }
                 .transition(.opacity)
             }
