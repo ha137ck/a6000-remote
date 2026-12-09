@@ -47,7 +47,7 @@ Documenti di riferimento:
   - `DiagLog.swift`: log;
   - `HTTP.swift`: ogni chiamata viene registrata nel log;
   - `DiagnosticsView.swift`: schermata Diagnostica.
-- `Tests/`: XCTest, 31 test (parser e logica pura).
+- `Tests/`: XCTest, 32 test (parser e logica pura).
 
 ## Cosa sappiamo della a6000 (verificato sul campo)
 
@@ -61,14 +61,19 @@ Documenti di riferimento:
   - `getAvailableExposureCompensation` può rispondere 403: per questo le impostazioni si leggono da `getEvent` (merge dei soli cambi).
 - **Invia a smartphone** (Importa): la fotocamera è a **`10.0.0.1`**; l'iPhone riceve `10.0.1.1`.
   - Con l'IP sbagliato tutte le richieste vanno in timeout.
-  - Il descrittore atteso è `:64321/DmsDesc.xml` (da documentazione, non ancora verificato).
+  - Descrittore `:64321/DmsDesc.xml` (verificato).
   - Browse su `:64321/upnp/control/ContentDirectory`, ObjectID `PushRoot`, con fallback `PhotoRoot`.
+    - `PushRoot` risponde 701 (fault UPnP).
+    - `PhotoRoot` → 1 cartella → 5 cartelle (una per cartella DCIM).
+    - Massimo 50 voci per pagina anche con RequestedCount 9999; 2–5 s a pagina, elencate dalla più vecchia.
+    - La numerazione DSC riparte da 00001 dopo 09999: non ordinare per nome.
+  - `<res>` su `:60151`: `TN_…` per le anteprime, `ORG_…` per gli originali, scaricati con 200.
   - Il servizio XPushList non viene chiamato: la a6000 non lo espone.
 
 ## Stato al 2026-12-09
 
 - Remoto: **funziona**. È stata aggiunta la visualizzazione in sola lettura (versione v2 e successive).
-- Importa, v3 provata: `10.0.0.1` e `DmsDesc.xml` confermati. PushRoot → 701, PhotoRoot è un albero di cartelle, ~2 s per ogni Browse: le foto comparivano solo a fine lettura, che veniva annullata prima.
-- Importa: la **v4** (`build/app-v4/A6000.ipa`) mostra le foto cartella per cartella e scrive nel log una riga `Browse <id>: N foto, M cartelle — es. <titolo> anteprima <url>`. **Non ancora provata.**
-  - Probabili prossimi passi: dal log v4 capire struttura e numero delle cartelle e se le anteprime si caricano (AsyncImage non passa dal log); poi provare il download degli originali.
+- Importa, v4 provata: **funziona**, anche il download degli originali, ma lenta (circa 720 foto in ~40 s di Browse).
+- Importa: la **v5** (`build/app-v5/A6000.ipa`) legge prima le cartelle e le pagine più recenti e mantiene l'ordine della fotocamera, al contrario. **Non ancora provata.**
+  - Se resta lenta: misurare le anteprime (AsyncImage non passa dal log e va in parallelo con il Browse). Si potrebbe anche provare a chiedere più pagine in parallelo, senza sapere se la fotocamera lo regge.
 - Idea futura proposta, non ancora decisa: [a6000-raw-transfer](https://github.com/zhanghao0730/a6000-raw-transfer), un'app non ufficiale da installare sulla fotocamera per avere i RAW via Wi-Fi. Non verificata.
