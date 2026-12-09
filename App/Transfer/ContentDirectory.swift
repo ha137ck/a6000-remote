@@ -3,15 +3,8 @@ import Foundation
 enum ContentDirectory {
     private static let base = "http://192.168.122.1:64321"
     private static let controlURL = URL(string: "\(base)/upnp/control/ContentDirectory")!
-    private static let pushListURL = URL(string: "\(base)/upnp/control/XPushList")!
-
+    // Niente X_TransferStart/XPushList: la a6000 in DmsDesc.xml espone solo ContentDirectory, ConnectionManager e DigitalImaging.
     static func listAll() async throws -> [CameraItem] {
-        // Mostra "Trasferimento" sulla fotocamera; X_TransferEnd non viene mai inviato perché chiuderebbe la modalità.
-        _ = try? await HTTP.soap(
-            url: pushListURL,
-            action: "urn:schemas-sony-com:service:XPushList:1#X_TransferStart",
-            body: #"<u:X_TransferStart xmlns:u="urn:schemas-sony-com:service:XPushList:1"></u:X_TransferStart>"#)
-
         // PushRoot = foto scelte sulla fotocamera; PhotoRoot = tutte. Se PushRoot fallisce o è vuota si prova PhotoRoot.
         var items: [CameraItem] = []
         var pushFailed = false

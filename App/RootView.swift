@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var mode: CameraMode?
+    @State private var detecting = false
 
     var body: some View {
         NavigationStack {
@@ -41,6 +42,10 @@ struct RootView: View {
     }
 
     private func refresh() async {
+        // Un solo rilevamento alla volta: il server della fotocamera regge male richieste in parallelo.
+        guard !detecting else { return }
+        detecting = true
+        defer { detecting = false }
         let detected = await detectMode()
         if detected != mode { mode = detected }
     }

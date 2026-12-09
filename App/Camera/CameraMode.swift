@@ -52,10 +52,13 @@ func localName(_ qualified: String) -> String {
 private let cameraHost = "http://192.168.122.1"
 
 func detectMode() async -> CameraMode {
-    if (try? await HTTP.get(URL(string: "\(cameraHost):64321/DmsDescPush.xml")!)) != nil {
-        return .transfer
+    // In "Invia a smartphone" la a6000 annuncia DmsDesc.xml; gli altri nomi sono di modelli più recenti.
+    for path in ["DmsDesc.xml", "dd.xml", "DmsDescPush.xml"] {
+        if (try? await HTTP.send(URLRequest(url: URL(string: "\(cameraHost):64321/\(path)")!), timeout: 4)) != nil {
+            return .transfer
+        }
     }
-    if let dd = try? await HTTP.get(URL(string: "\(cameraHost):61000/scalarwebapi_dd.xml")!),
+    if let dd = try? await HTTP.send(URLRequest(url: URL(string: "\(cameraHost):61000/scalarwebapi_dd.xml")!), timeout: 4),
        let endpoint = DescriptorParser.cameraEndpoint(fromScalarDD: dd) {
         return .remote(endpoint: endpoint)
     }
@@ -63,7 +66,7 @@ func detectMode() async -> CameraMode {
     var req = URLRequest(url: fallback)
     req.httpMethod = "POST"
     req.httpBody = Data(#"{"method":"getVersions","params":[],"id":1,"version":"1.0"}"#.utf8)
-    if let data = try? await HTTP.send(req),
+    if let data = try? await HTTP.send(req, timeout: 4),
        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], obj["result"] != nil {
         return .remote(endpoint: fallback)
     }
