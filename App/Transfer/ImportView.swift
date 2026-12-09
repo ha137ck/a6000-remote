@@ -18,10 +18,12 @@ final class ImportModel: ObservableObject {
     var newItems: [CameraItem] { items.filter { !$0.isRawOnly && !store.contains($0.key) } }
 
     func load() async {
+        guard !loading else { return } // .task e pull-to-refresh non devono leggere in parallelo
         loading = true
         defer { loading = false }
+        items = []
         do {
-            items = try await ContentDirectory.listAll(host: host)
+            items = try await ContentDirectory.listAll(host: host) { self.items += $0 }
         } catch {
             alert = "Impossibile leggere le foto: \(error.localizedDescription)"
         }
