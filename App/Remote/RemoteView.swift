@@ -137,16 +137,18 @@ struct RemoteView: View {
                     }
                 }
                 .aspectRatio(3 / 2, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .accessibilityLabel("Anteprima dal vivo")
 
                 if let e = model.error {
-                    Text(e)
+                    Label(e, systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
                         .foregroundStyle(.white)
-                        .padding(8)
-                        .frame(maxWidth: .infinity)
-                        .background(Color.red)
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.red, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .onTapGesture { model.error = nil }
+                        .accessibilityHint("Tocca per chiudere")
                 }
 
                 LazyVGrid(columns: columns, spacing: 8) {
@@ -167,7 +169,11 @@ struct RemoteView: View {
 
                 controls
 
-                Toggle("Salva scatti nel Rullino", isOn: $autoSave)
+                Toggle(isOn: $autoSave) {
+                    Label("Salva scatti nel Rullino", systemImage: "square.and.arrow.down")
+                }
+                .padding(12)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .padding()
         }
@@ -197,9 +203,8 @@ struct RemoteView: View {
             Text(k.display(s.current, step: s.step)).font(.headline)
         }
         .frame(maxWidth: .infinity)
-        .padding(8)
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(8)
+        .padding(10)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityHint(locked ? "Si cambia solo sulla fotocamera" : "")
     }
@@ -219,10 +224,11 @@ struct RemoteView: View {
                 .accessibilityLabel(model.afActive ? "Annulla messa a fuoco" : "Metti a fuoco")
             }
             Button { Task { await model.shoot(autoSave: autoSave) } } label: {
-                Circle()
-                    .fill(model.busy ? Color.gray : Color.white)
-                    .frame(width: 72, height: 72)
-                    .overlay(Circle().stroke(Color.primary, lineWidth: 4))
+                ZStack {
+                    Circle().stroke(Color.accentColor, lineWidth: 4).frame(width: 80, height: 80)
+                    Circle().fill(model.busy ? Color.gray : Color.accentColor).frame(width: 66, height: 66)
+                    if model.busy { ProgressView().tint(.white) }
+                }
             }
             .disabled(model.busy)
             .accessibilityLabel("Scatta")

@@ -17,6 +17,10 @@ final class ImportModel: ObservableObject {
 
     var newItems: [CameraItem] { items.filter { !$0.isRawOnly && !store.contains($0.key) } }
 
+    var alertShown: Binding<Bool> {
+        Binding(get: { self.alert != nil }, set: { if !$0 { self.alert = nil } })
+    }
+
     func load() async {
         guard !loading else { return } // .task e pull-to-refresh non devono leggere in parallelo
         loading = true
@@ -52,87 +56,186 @@ final class ImportModel: ObservableObject {
 
 struct ImportView: View {
     @StateObject private var model: ImportModel
+    @State private var filter = Filter.all
+    @State private var viewing: Viewing?
+
+    private enum Filter: String, CaseIterable { case all = "Tutte", new = "Da scaricare" }
+
+    /// Il visualizzatore riceve l'elenco com'era all'apertura: scaricando, una foto non deve sparire mentre la guardi.
+    private struct Viewing: Identifiable {
+        let id: String
+        let items: [CameraItem]
+    }
 
     init(host: String) {
         _model = StateObject(wrappedValue: ImportModel(host: host))
     }
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 3)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 3)
+
+    private var shown: [CameraItem] { filter == .all ? model.items : model.newItems }
+    private var selectable: [String] { shown.filter { !$0.isRawOnly }.map(\.id) }
+    private var allSelected: Bool { !selectable.isEmpty && model.selection.isSuperset(of: selectable) }
 
     var body: some View {
         ScrollView {
-            if model.loading { ProgressView("Lettura foto…").padding() }
-            if !model.loading && model.items.isEmpty {
-                Text("Nessuna foto trovata").foregroundStyle(.secondary).padding()
-            }
-            LazyVGrid(columns: columns, spacing: 2) {
-                ForEach(model.items) { item in
-                    cell(item).onTapGesture { tap(item) }
+            VStack(spacing: 12) {
+                header
+                if shown.isEmpty { emptyState }
+                LazyVGrid(columns: columns, spacing: 4) {
+                    ForEach(shown) { item in
+                        cell(item).onTapGesture { tap(item) }
+                    }
                 }
+                .padding(.horizontal, 4)
             }
+            .padding(.vertical, 8)
         }
         .navigationTitle("Importa")
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button(model.selecting ? "Annulla" : "Seleziona") {
-                    model.selecting.toggle()
+                    withAnimation { model.selecting.toggle() }
                     model.selection = []
                 }
+                .disabled(model.items.isEmpty)
             }
-            ToolbarItem(placement: .bottomBar) { bottomBar }
+            ToolbarItemGroup(placement: .bottomBar) { bottomBar }
         }
         .task { await model.load() }
         .refreshable { await model.load() }
-        .alert(model.alert ?? "", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })) {
+        .alert(model.alert ?? "", isPresented: model.alertShown) {
             Button("OK", role: .cancel) {}
         }
+        .fullScreenCover(item: $viewing) { v in
+            PhotoViewer(model: model, items: v.items, current: v.id)
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 8) {
+            Picker("Mostra", selection: $filter) {
+                ForEach(Filter.allCases, id: \.self) { Text($0.rawValue) }
+            }
+            .pickerStyle(.segmented)
+            HStack {
+                Text("\(model.items.count) foto · \(model.newItems.count) da scaricare")
+                Spacer()
+                if model.loading {
+                    ProgressView().controlSize(.small)
+                    Text("Lettura…")
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal)
+    }
+
+    @ViewBuilder private var emptyState: some View {
+        VStack(spacing: 12) {
+            if model.loading {
+                ProgressView()
+                Text("Lettura foto dalla fotocamera…")
+            } else if filter == .new && !model.items.isEmpty {
+                Image(systemName: "checkmark.circle").font(.system(size: 44)).foregroundStyle(.green)
+                Text("Tutte le foto sono già nel Rullino")
+            } else {
+                Image(systemName: "photo.on.rectangle.angled").font(.system(size: 44)).foregroundStyle(.secondary)
+                Text("Nessuna foto trovata")
+                Text("Trascina in basso per riprovare").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.top, 60)
     }
 
     @ViewBuilder private var bottomBar: some View {
         if let p = model.progress {
-            ProgressView(value: Double(p.done), total: Double(p.total)) { Text("\(p.done)/\(p.total)") }
+            ProgressView(value: Double(p.done), total: Double(p.total)) {
+                Text("Scaricamento \(p.done) di \(p.total)").font(.footnote)
+            }
         } else if model.selecting {
-            Button("Scarica selezionate (\(model.selection.count))") {
+            Button(allSelected ? "Nessuna" : "Tutte") {
+                model.selection = allSelected ? [] : Set(selectable)
+            }
+            .disabled(selectable.isEmpty)
+            Spacer()
+            Button {
                 let list = model.items.filter { model.selection.contains($0.id) }
                 Task { await model.download(list) }
-            }.disabled(model.selection.isEmpty)
+            } label: {
+                Label("Scarica \(model.selection.count)", systemImage: "arrow.down.circle.fill")
+                    .labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(model.selection.isEmpty)
         } else {
-            Button("Scarica nuove (\(model.newItems.count))") {
+            Spacer()
+            Button {
                 Task { await model.download(model.newItems) }
-            }.disabled(model.newItems.isEmpty)
+            } label: {
+                Label("Scarica nuove (\(model.newItems.count))", systemImage: "arrow.down.circle.fill")
+                    .labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(model.newItems.isEmpty)
+            Spacer()
         }
     }
 
     private func tap(_ item: CameraItem) {
-        if item.isRawOnly {
+        if !model.selecting {
+            viewing = Viewing(id: item.id, items: shown)
+        } else if item.isRawOnly {
             model.alert = "Solo RAW: importa via USB"
-        } else if model.selecting {
-            if model.selection.contains(item.id) { model.selection.remove(item.id) } else { model.selection.insert(item.id) }
+        } else if model.selection.contains(item.id) {
+            model.selection.remove(item.id)
+        } else {
+            model.selection.insert(item.id)
         }
     }
 
     private func cell(_ item: CameraItem) -> some View {
         let imported = model.store.contains(item.key)
+        let selected = model.selecting && model.selection.contains(item.id)
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
         return AsyncImage(url: item.thumbnailURL) { image in
             image.resizable().scaledToFill()
         } placeholder: {
-            Color.gray.opacity(0.3)
+            Color(.secondarySystemBackground)
         }
         .frame(minWidth: 0, maxWidth: .infinity)
         .aspectRatio(1, contentMode: .fit)
         .clipped()
+        .clipShape(shape)
         .overlay(alignment: .bottomTrailing) {
             if item.isRawOnly {
-                Text("RAW").font(.caption2.bold()).padding(3).background(.black.opacity(0.6)).foregroundStyle(.white)
+                Text("RAW").font(.caption2.bold())
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(.black.opacity(0.6), in: Capsule())
+                    .foregroundStyle(.white)
+                    .padding(4)
             } else if imported {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).padding(4)
+                Image(systemName: "checkmark.circle.fill")
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .green)
+                    .padding(4)
             }
+        }
+        .overlay {
+            if selected { shape.stroke(Color.accentColor, lineWidth: 3) }
         }
         .overlay(alignment: .topTrailing) {
-            if model.selecting && model.selection.contains(item.id) {
-                Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(.blue).padding(4)
+            if model.selecting && !item.isRawOnly {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(selected ? Color.accentColor : .white)
+                    .shadow(radius: 2)
+                    .padding(5)
             }
         }
-        .accessibilityLabel(item.title)
+        .opacity(model.selecting && item.isRawOnly ? 0.4 : 1)
+        .accessibilityLabel(item.title + (imported ? ", già nel Rullino" : ""))
+        .accessibilityAddTraits(.isButton)
         .id("\(item.id)-\(model.importedVersion)")
     }
 }

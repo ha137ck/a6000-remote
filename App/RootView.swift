@@ -24,20 +24,56 @@ struct RootView: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case nil:
-            ProgressView("Ricerca fotocamera…")
+            home(searching: true)
         case .transfer(let host):
             ImportView(host: host).id(host)
         case .remote(let endpoint):
             RemoteView(endpoint: endpoint).id(endpoint)
         case .unreachable:
-            VStack(spacing: 16) {
-                Image(systemName: "camera.badge.ellipsis").font(.system(size: 48)).foregroundStyle(.secondary)
-                Text("Collegati al Wi-Fi della fotocamera e attiva *Invia a smartphone* o *Smart Remote incorporato*")
-                    .multilineTextAlignment(.center)
-                Button("Riprova") { Task { await refresh() } }
-                    .buttonStyle(.borderedProminent)
+            home(searching: false)
+        }
+    }
+
+    private func home(searching: Bool) -> some View {
+        VStack(spacing: 24) {
+            Spacer()
+            Image(systemName: "camera.aperture")
+                .font(.system(size: 56, weight: .light))
+                .foregroundColor(.accentColor)
+                .padding(28)
+                .background(Circle().fill(Color.accentColor.opacity(0.12)))
+            VStack(spacing: 6) {
+                Text("a6000").font(.largeTitle.bold())
+                Text(searching ? "Ricerca fotocamera…" : "Fotocamera non trovata").foregroundStyle(.secondary)
             }
-            .padding()
+            if searching {
+                ProgressView()
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    step(1, "Sulla fotocamera avvia **Invia a smartphone** per importare le foto, o **Smart Remote incorporato** per scattare.")
+                    step(2, "Su iPhone, in Impostazioni → Wi-Fi, scegli la rete **DIRECT-…** della fotocamera.")
+                    step(3, "Torna qui e tocca Riprova.")
+                }
+                .padding()
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                Button { Task { await refresh() } } label: {
+                    Label("Riprova", systemImage: "arrow.clockwise").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+            Spacer()
+            Text("Made by ElPuerco").font(.footnote).foregroundStyle(.secondary)
+        }
+        .padding()
+    }
+
+    private func step(_ n: Int, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(n)").font(.subheadline.bold()).foregroundColor(.white)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(Color.accentColor))
+            Text(text).font(.subheadline)
         }
     }
 

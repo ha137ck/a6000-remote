@@ -6,6 +6,7 @@ struct CameraItem: Identifiable, Hashable {
     let thumbnailURL: URL?
     let originalURL: URL?
     let size: Int64?
+    var previewURL: URL? = nil
 
     var isRawOnly: Bool { originalURL == nil }
     var key: String { "\(title)|\(size ?? 0)" }
@@ -90,10 +91,14 @@ private final class DIDLDelegate: NSObject, XMLParserDelegate {
             let original = res.filter { $0.size != nil }.max { $0.size! < $1.size! }
             let thumb = res.first { $0.protocolInfo.contains("JPEG_TN") }
                 ?? res.first { $0.protocolInfo.contains("_SM") }
+            // schermo intero: LRG basta ed è molto più leggera dell'originale
+            let preview = res.first { $0.protocolInfo.contains("JPEG_LRG") } ?? original
+                ?? res.first { $0.protocolInfo.contains("JPEG_SM") } ?? thumb
             items.append(CameraItem(id: id, title: title,
                                     thumbnailURL: thumb.flatMap { URL(string: $0.url) },
                                     originalURL: original.flatMap { URL(string: $0.url) },
-                                    size: original?.size))
+                                    size: original?.size,
+                                    previewURL: preview.flatMap { URL(string: $0.url) }))
             itemID = nil
         default: break
         }
