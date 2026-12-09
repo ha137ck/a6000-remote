@@ -29,6 +29,10 @@ Documenti di riferimento:
 
 ## Struttura
 
+- `App/RootView.swift`:
+  - rileva la modalità e mostra Importa o Remoto;
+  - schermata iniziale con ricerca, tre passaggi e "Riprova";
+  - `MadeBy`: "Made by ElPuerco" in `overlay` in fondo a tutto il `NavigationStack`.
 - `App/Camera/`
   - `CameraMode.swift`: rilevamento della modalità, `detectMode()`;
   - `LocalNetwork.swift`: calcola l'indirizzo della fotocamera dal Wi-Fi.
@@ -36,8 +40,14 @@ Documenti di riferimento:
   - `ContentDirectory.swift`: UPnP Browse;
   - `DIDL.swift`: parser della risposta;
   - `Importer.swift`: download e registro delle foto importate;
-  - `ImportView.swift`: schermata Importa;
-  - `PhotoViewer.swift`: foto a schermo intero (versione `LRG_`), con scorrimento, zoom e "Scarica".
+  - `ImportView.swift`: schermata Importa (`ImportModel` e vista).
+    - Filtro Tutte / Da scaricare, contatore, selezione con "Tutte" e "Nessuna".
+    - Le foto arrivano pagina per pagina tramite `onItems`.
+    - `.refreshable` usa `Task { }.value`, perché SwiftUI annullava il gesto e dava "cancelled".
+  - `PhotoViewer.swift`: foto a schermo intero, aperta toccando una foto.
+    - `TabView` a pagine per scorrere; `PhotoPage` carica la versione `previewURL` (`LRG_`).
+    - `ZoomableImage` (`UIScrollView`) per pinch, spostamento e doppio tocco: con i gesti SwiftUI andava a scatti.
+    - Pulsante "Scarica nel Rullino" / "Scarica di nuovo".
 - `App/Remote/`
   - `CameraAPI.swift`: JSON-RPC;
   - `EventParser.swift`: lettura di `getEvent`;
@@ -69,32 +79,42 @@ Documenti di riferimento:
     - `PhotoRoot` → 1 cartella → 5 cartelle (una per cartella DCIM).
     - Massimo 50 voci per pagina anche con RequestedCount 9999; 2–5 s a pagina, elencate dalla più vecchia.
     - La numerazione DSC riparte da 00001 dopo 09999: non ordinare per nome.
-  - `<res>` su `:60151`: `TN_…` per le anteprime, `ORG_…` per gli originali, scaricati con 200.
+  - `<res>` su `:60151`, tutti scaricabili con 200:
+    - `TN_…` per le miniature;
+    - `LRG_…` per lo schermo intero;
+    - `ORG_…` per gli originali.
   - Il servizio XPushList non viene chiamato: la a6000 non lo espone.
 
 ## Stato al 2026-12-10
 
-- Remoto: **funziona**. È stata aggiunta la visualizzazione in sola lettura (versione v2 e successive).
-- Importa, v5: l'utente l'ha confermata "perfetta".
-- **v6** (`build/app-v6/A6000.ipa`), **non ancora provata**:
-  - tocco su una foto → schermo intero, con scorrimento, pinch e doppio tocco per lo zoom, e pulsante "Scarica";
-  - filtro Tutte / Da scaricare e "Tutte" in selezione;
-  - schermata iniziale con i passaggi e "Made by ElPuerco" (richiesto dall'utente);
-  - Remoto con grafica rinnovata.
-- v6 provata, due problemi:
-  - il pull-to-refresh dava "cancelled";
-  - lo spostamento da ingrandita andava a scatti.
-- **v7** (`build/app-v7/A6000.ipa`), **non ancora provata**:
-  - `.refreshable` fa girare il caricamento in un `Task` separato, perché SwiftUI annulla il lavoro del gesto se la vista si aggiorna;
-  - zoom con `UIScrollView` (`ZoomableImage`) invece dei gesti SwiftUI dentro la TabView.
-- **v8** (`build/app-v8/A6000.ipa`), **non ancora provata**:
-  - aggiunge l'icona;
-  - mostra "Made by ElPuerco" in fondo a ogni schermata: `MadeBy` in `safeAreaInset` del `NavigationStack`, più una riga nel visualizzatore.
-  - Provata: la scritta copriva "Scarica nuove", perché `safeAreaInset` non sposta la toolbar in basso.
-- **v9** (`build/app-v9/A6000.ipa`), **non ancora provata**: `MadeBy` è in `overlay` sulla striscia dell'indicatore Home, corpo 9 e nessuno sfondo.
-- Icona: `App/Assets.xcassets/AppIcon.appiconset/icon.png` (1024), ritaglio di `DSC_0004.jpg`.
-  - La foto originale è esclusa da Git perché il repo è pubblico.
-  - Ritaglio 830,1630 lato 2600; targa coperta 2110,3140 730×320.
-  - La targa è **sempre da coprire**: l'ha chiesto l'utente.
-  - Gli script PowerShell li deve lanciare l'utente con `!`: a Claude vengono negati.
+- **Remoto: funziona.** I valori non modificabili sono mostrati in sola lettura.
+- **Importa: funziona**, sia il Browse sia il download degli originali.
+  - Le foto recenti arrivano per prime: v5, confermata "perfetta" dall'utente.
+- **Ultima versione: v9** (`build/app-v9/A6000.ipa`, CI verde, 33 test). **Non ancora provata** sul telefono.
+  - Contiene: anteprima a schermo intero con scorrimento e zoom, griglia rinnovata, schermata iniziale, Remoto rinnovato, icona, "Made by ElPuerco" ovunque.
+- Storia delle versioni recenti:
+  - **v6**: pull-to-refresh con "cancelled" e spostamento da ingrandita a scatti, corretti nella v7.
+  - **v8**: "Made by ElPuerco" con `safeAreaInset` copriva il pulsante "Scarica nuove", corretto nella v9.
+
+### Da verificare al prossimo test (v9)
+
+- "Made by ElPuerco" ha `padding(.bottom, 20)` ed è stata posizionata a occhio. Deve stare tra la barra "Scarica nuove" e l'indicatore Home senza coprire nulla. Chiedere uno screenshot.
+- Pull-to-refresh: niente più "cancelled".
+- Zoom fluido, e il passaggio alla foto accanto partendo da una foto ingrandita.
+- L'icona: se non si aggiorna, l'utente deve cancellare e reinstallare l'app. Si perde il registro delle foto già importate (`UserDefaults`).
+
+### Decisioni dell'utente
+
+- "Made by ElPuerco" deve comparire **in basso in ogni schermata**, molto sottile, senza coprire i pulsanti.
+- Colore principale arancione (`AccentColor`).
+- Icona: `App/Assets.xcassets/AppIcon.appiconset/icon.png` (1024), ritaglio della sua foto `DSC_0004.jpg`.
+  - La foto originale è in `.gitignore` perché il repo è pubblico: non va mai pubblicata.
+  - La targa va **sempre coperta**.
+  - Script: `.superpowers/icon.ps1` (ritaglio 830,1630 lato 2600; targa 2110,3140 730×320).
+  - PowerShell a Claude viene negato: il comando lo lancia l'utente con `!` (la riga di uso è nello script).
+
+### Possibili prossimi passi (non decisi)
+
+- Velocità della prima lettura con tante foto: circa 40 s per 720 foto, limite della fotocamera. Si potrebbe provare a chiedere più pagine in parallelo, senza sapere se la fotocamera lo regge.
+- Cache delle miniature e delle anteprime: `AsyncImage` non le conserva e le scarica ogni volta.
 - Idea futura proposta, non ancora decisa: [a6000-raw-transfer](https://github.com/zhanghao0730/a6000-raw-transfer), un'app non ufficiale da installare sulla fotocamera per avere i RAW via Wi-Fi. Non verificata.
