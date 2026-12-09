@@ -87,6 +87,9 @@ Documenti di riferimento:
 - **v7** (`build/app-v7/A6000.ipa`), **non ancora provata**:
   - `.refreshable` fa girare il caricamento in un `Task` separato, perché SwiftUI annulla il lavoro del gesto se la vista si aggiorna;
   - zoom con `UIScrollView` (`ZoomableImage`) invece dei gesti SwiftUI dentro la TabView.
+- **v8** (`build/app-v8/A6000.ipa`), **non ancora provata**:
+  - aggiunge l'icona;
+  - mostra "Made by ElPuerco" in fondo a ogni schermata: `MadeBy` in `safeAreaInset` del `NavigationStack`, più una riga nel visualizzatore.
 - Icona: `App/Assets.xcassets/AppIcon.appiconset/icon.png` (1024), ritaglio di `DSC_0004.jpg`.
   - La foto originale è esclusa da Git perché il repo è pubblico.
   - Ritaglio 830,1630 lato 2600; targa coperta 2110,3140 730×320.
