@@ -10,7 +10,7 @@ App personale che, via Wi-Fi, **scarica i JPEG originali (24 MP, EXIF intatti)**
    - **Impostazioni → Generali → VPN e gestione dispositivi**: tocca il tuo Apple ID e poi **Autorizza**;
    - **Impostazioni → Privacy e sicurezza → Modalità sviluppatore**: attivala e riavvia.
 4. Con l'Apple ID gratuito l'app **scade dopo 7 giorni**: per rinnovarla ripeti il punto 2. In alternativa puoi usare **AltStore + AltServer** sul PC, che la rinnovano da soli quando PC e iPhone sono sulla stessa rete.
-5. Al primo uso l'app chiede il permesso per la **rete locale** (serve per parlare con la fotocamera) e per aggiungere foto al **Rullino**. Accetta entrambi.
+5. Al primo uso l'app chiede il permesso per la **rete locale** (serve per parlare con la fotocamera) e per aggiungere foto al **Rullino**. Accetta entrambi. Se subito dopo aver accettato l'app dice di collegarti alla fotocamera, tocca **Riprova**.
 
 ## 2. Avvio automatico quando ti colleghi alla fotocamera
 

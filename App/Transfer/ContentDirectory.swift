@@ -12,11 +12,16 @@ enum ContentDirectory {
             action: "urn:schemas-sony-com:service:XPushList:1#X_TransferStart",
             body: #"<u:X_TransferStart xmlns:u="urn:schemas-sony-com:service:XPushList:1"></u:X_TransferStart>"#)
 
-        var items: [CameraItem]
-        do {
-            items = try await browseTree("PushRoot")
-        } catch is HTTPError {
-            items = try await browseTree("PhotoRoot")
+        // PushRoot = foto scelte sulla fotocamera; PhotoRoot = tutte. Se PushRoot fallisce o è vuota si prova PhotoRoot.
+        var items: [CameraItem] = []
+        var pushFailed = false
+        do { items = try await browseTree("PushRoot") } catch { pushFailed = true }
+        if items.isEmpty {
+            do {
+                items = try await browseTree("PhotoRoot")
+            } catch {
+                if pushFailed { throw error } // nessuna delle due risponde: errore vero
+            }
         }
         return items.sorted { $0.title > $1.title }
     }
